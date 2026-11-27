@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Dr. Sparklehoof's Animal Clinic 🦄🩺</title>
+  <link rel="stylesheet" href="style.css?v=10" />
+</head>
+<body>
+  <div id="app">
+    <!-- Full-Width Visual Clinic Workspace -->
+    <main class="workspace">
+      <!-- Center: Interactive 2D Canvas Animal Clinic Exam Room -->
+      <section class="clinic-stage">
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="clinic-canvas"></canvas>
+
+          <!-- Floating Visual Celebration Banner -->
+          <div id="heal-banner" class="heal-banner hidden" aria-live="polite">
+            <div id="heal-badge" class="heal-badge">⭐⭐⭐</div>
+            <div id="heal-title" class="heal-emoji-hero">🐶💖✨</div>
+          </div>
+
+          <!-- Floating Zero-Text Doctor Dress-Up Popover -->
+          <div id="dressup-popover" class="dressup-popover hidden" aria-label="Doctor Dress-Up">
+            <div class="dressup-header">
+              <span>🦄👑✨</span>
+              <div class="dressup-header-actions">
+                <button id="btn-dressup-random" type="button" class="dressup-mini-btn" title="Surprise Outfit" aria-label="Random Outfit">🎲</button>
+                <button id="btn-dressup-close" type="button" class="dressup-mini-btn" title="Done" aria-label="Close">✅</button>
+              </div>
+            </div>
+            <div id="dressup-rows" class="dressup-rows"></div>
+          </div>
+
+          <!-- Pure Visual Patient Health & Care HUD -->
+          <div class="patient-hud">
+            <div class="hud-chip needs-chip" id="hud-needs">
+              <span class="empty-dot">🐾</span>
+            </div>
+            <div class="hud-chip hud-actions">
+              <button id="btn-refresh-clinic" class="icon-btn hud-action-btn clean-btn" title="Fresh Checkup" aria-label="Fresh Checkup">
+                ✨🩺
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <script src="js/audio.js?v=6"></script>
+  <script src="js/clinic.js?v=3"></script>
+  <script src="js/canvas.js?v=46"></script>
+  <script src="js/app.js?v=13"></script>
+</body>
+</html>
