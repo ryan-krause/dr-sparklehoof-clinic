@@ -91,6 +91,7 @@ window.ClinicCanvas = (() => {
   let lookX = 500;
   let lookY = 300;
   let dragGhost = null; // { tool, x, y, overPatient }
+  let activePointerId = null;
   let scaleAnim = 0; // 0..1 hop-onto-scale animation
   let heightBarAnim = 0; // 0..1 sliding height bar
   let bpPumpAnim = 0; // 0..1 blood pressure cuff puffing
@@ -267,7 +268,7 @@ window.ClinicCanvas = (() => {
   };
 
   function getLayout() {
-    const scale = Math.max(1.0, Math.min(1.72, Math.min(width / 540, height / 345)));
+    const scale = Math.max(0.8, Math.min(1.72, width / 1000, height / 720));
     const tableY = Math.round(height * 0.81);
     const edgeInset = Math.round(Math.min(72, Math.max(26, width * 0.045)));
     const cabW = Math.min(166, Math.max(136, Math.round(width * 0.132)));
@@ -295,8 +296,8 @@ window.ClinicCanvas = (() => {
       });
     });
 
-    const doctorX = Math.max(cabX + cabW + 108, Math.round(width * 0.315));
-    const doctorHeadY = Math.max(Math.round(140 * scale), Math.round(tableY - Math.min(430, height * 0.58)));
+    const doctorX = Math.max(cabX + cabW + 108, Math.round(width * 0.34));
+    const doctorHeadY = Math.round(tableY - 280 * scale);
     const patientX = Math.round(width * 0.695);
     const patientY = Math.round(tableY - Math.round(149 * scale));
     const scaleX = Math.min(width - edgeInset - 86, Math.round(patientX + 172 * scale));
@@ -451,6 +452,11 @@ window.ClinicCanvas = (() => {
     canvas.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('blur', cancelInteraction);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelInteraction();
+    });
 
     let last = performance.now();
     function loop(now) {
@@ -465,18 +471,50 @@ window.ClinicCanvas = (() => {
 
   function resize() {
     if (!canvas) return;
-    const rect = canvas.parentElement.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = Math.max(320, rect.width);
     height = Math.max(320, rect.height);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (xrayScanner.initialized) clampScanner();
   }
 
   function getCanvasCoords(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    return { x: clientX - rect.left, y: clientY - rect.top };
+    return { x: (clientX - rect.left) * width / rect.width, y: (clientY - rect.top) * height / rect.height };
+  }
+
+  function clampScanner() {
+    const s = getLayout().scale;
+    const halfW = 166 * s * 1.35 / 2;
+    const halfH = 194 * s * 1.35 / 2;
+    xrayScanner.x = Math.max(halfW + 26, Math.min(width - halfW - 12, xrayScanner.x));
+    // Keep the close control below the DOM patient-care frame as well as on-screen.
+    const topInset = Math.min(160, Math.max(12, height - halfH * 2 - 44));
+    xrayScanner.y = Math.max(halfH + topInset, Math.min(height - halfH - 32, xrayScanner.y));
+  }
+
+  function cancelInteraction() {
+    activePointerId = null;
+    dragGhost = null;
+    wallDiag.draggingTool = null;
+    wallDiag.overPatient = false;
+    ecgDrag.active = false;
+    bpUnitState.draggingCuff = false;
+    if (blanketDrag.active && blanketDrag.fromPatient) state.blanketOn = true;
+    blanketDrag.active = false;
+    lollipopDrag.active = false;
+    xrayScanner.dragging = false;
+    shotState.pushing = false;
+    balloonPump.active = false;
+    balloonPump.r = 0;
+    bellPhys.dragging = false;
+  }
+
+  function onPointerCancel(e) {
+    if (e.pointerId === activePointerId) cancelInteraction();
   }
 
   function isPointOverPatient(x, y, pad = 35) {
@@ -530,6 +568,7 @@ window.ClinicCanvas = (() => {
 
   function onPointerMove(e) {
     if (!canvas) return;
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
     const { x, y } = getCanvasCoords(e.clientX, e.clientY);
     if (x >= 0 && x <= width && y >= 0 && y <= height) {
       lookX = x;
@@ -567,8 +606,9 @@ window.ClinicCanvas = (() => {
       lollipopDrag.overPatient = isPointOverPatient(x, y, 48);
     }
     if (xrayScanner.dragging) {
-      xrayScanner.x = Math.max(90, Math.min(width - 90, x - xrayScanner.dragOffX));
-      xrayScanner.y = Math.max(100, Math.min(height - 90, y - xrayScanner.dragOffY));
+      xrayScanner.x = x - xrayScanner.dragOffX;
+      xrayScanner.y = y - xrayScanner.dragOffY;
+      clampScanner();
     }
     if (shotState.active) {
       shotState.x = x;
@@ -591,7 +631,10 @@ window.ClinicCanvas = (() => {
     }
   }
 
-  function onPointerUp() {
+  function onPointerUp(e) {
+    if (e.pointerId !== activePointerId) return;
+    onPointerMove(e);
+    activePointerId = null;
     const layout = getLayout();
     if (wallDiag.draggingTool) {
       const tool = wallDiag.draggingTool;
@@ -689,6 +732,9 @@ window.ClinicCanvas = (() => {
   }
 
   function onPointerDown(e) {
+    if (activePointerId !== null || e.button !== 0) return;
+    activePointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
     const { x, y } = getCanvasCoords(e.clientX, e.clientY);
     const layout = getLayout();
     const s = layout.scale;
@@ -845,6 +891,7 @@ window.ClinicCanvas = (() => {
             color: i % 3 === 0 ? pot.c1 : i % 3 === 1 ? pot.c3 : '#ffd43b',
             life: 0.65 + Math.random() * 0.25,
             maxLife: 0.9,
+            gravity: 160,
           });
         }
         spawnFloatingEmoji(x + 56, y - 34, '✨💧', 22);
@@ -1032,6 +1079,7 @@ window.ClinicCanvas = (() => {
           wallDiag.dragX = x;
           wallDiag.dragY = y;
           wallDiag.overPatient = isPointOverPatient(x, y, 48);
+          drawerState.openIdx = -1;
           window.ClinicAudio.playSparkle();
           return;
         }
@@ -1247,7 +1295,7 @@ window.ClinicCanvas = (() => {
     const docLx = (x - layout.doctorX) / docS;
     const docLy = (y - layout.doctorHeadY) / docS;
     if (Math.abs(docLx) < 54 && docLy > -94 && docLy < -22) {
-      const hats = ['nurse', 'crown', 'wizard', 'bow', 'none'];
+      const hats = ['mirror', 'nurse', 'crown', 'flowers', 'bow', 'none'];
       doctorOutfit.hat = hats[(hats.indexOf(doctorOutfit.hat) + 1) % hats.length];
       unicorn.mood = 'happy';
       unicorn.moodTimer = 1.0;
@@ -1257,7 +1305,7 @@ window.ClinicCanvas = (() => {
       return;
     }
     if (Math.abs(docLx) < 46 && docLy >= -22 && docLy <= 20) {
-      const glasses = ['round', 'star', 'heart', 'none'];
+      const glasses = ['round', 'stars', 'hearts', 'none'];
       doctorOutfit.glasses = glasses[(glasses.indexOf(doctorOutfit.glasses) + 1) % glasses.length];
       unicorn.mood = 'happy';
       unicorn.moodTimer = 1.0;
@@ -1428,6 +1476,12 @@ window.ClinicCanvas = (() => {
     if (next.healed !== undefined) state.healed = Boolean(next.healed);
     if (next.nextAnimals !== undefined) state.nextAnimals = next.nextAnimals;
     if (next.resetDecorations) {
+      cancelInteraction();
+      balloons = [];
+      toys = [];
+      particles = [];
+      floatingEmojis = [];
+      wallDiag.tipClean = true;
       const outfit = ANIMAL_OUTFITS[state.animalId] || ANIMAL_OUTFITS.puppy;
       state.appliedBandages = [];
       state.stickers = [];
@@ -1503,6 +1557,8 @@ window.ClinicCanvas = (() => {
 
   function startWalkOff(onDone) {
     if (patient.walkOff) return;
+    cancelInteraction();
+    shotState.active = false;
     detachWallLeads();
     // Put clothes, shoes & socks neatly back on to trot out!
     state.clothing.hatOn = state.clothing.hasHat;
