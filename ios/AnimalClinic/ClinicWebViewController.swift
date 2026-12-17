@@ -16,7 +16,6 @@ final class ClinicWebViewController: UIViewController, WKNavigationDelegate, UIS
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
 
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -47,5 +46,9 @@ final class ClinicWebViewController: UIViewController, WKNavigationDelegate, UIS
     // Prevent pinch-to-zoom on iPad Pro touchscreen
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
         return nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        loadClinicGame()
     }
 }

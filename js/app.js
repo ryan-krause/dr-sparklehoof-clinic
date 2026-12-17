@@ -150,6 +150,8 @@
 
   function loadCurrentPatient(animateEnter = true) {
     clearTimeout(clinic.autoNextTimer);
+    clearTimeout(clinic.bannerTimer);
+    els.banner.classList.add('hidden');
     clinic.treatedTools.clear();
     clinic.hasCast = false;
     clinic.healedCurrent = false;
@@ -581,7 +583,7 @@
     const isHidden = els.dressupPopover.classList.contains('hidden');
     const shouldOpen = forceOpen !== undefined ? forceOpen : isHidden;
     els.dressupPopover.classList.toggle('hidden', !shouldOpen);
-    els.btnDressup.classList.toggle('active', shouldOpen);
+    if (els.btnDressup) els.btnDressup.classList.toggle('active', shouldOpen);
     if (shouldOpen) {
       renderDressupPopover();
       Audio.playSparkle();
